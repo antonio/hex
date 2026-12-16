@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// Metal-free stand-in for the resting Dot Scope bar. Mounting it instead of
-/// `DotScopeView` keeps the keyboard extension's launch path off the GPU: no
-/// device, command queue, render pipelines, `CAMetalLayer`, display link, or
-/// idle simulation steps before the first frame.
+/// Static stand-in for the resting Dot Scope bar. Mounting it instead of
+/// `DotScopeView` keeps the display link and the idle simulation steps off the
+/// keyboard extension's launch path.
 struct KeyboardRestingDotBar: View {
     let isDark: Bool
     let leadingInset: CGFloat
