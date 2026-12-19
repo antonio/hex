@@ -1,6 +1,46 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Switch keyboard layouts" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换键盘布局"
+          }
+        }
+      }
+    },
+    "Switch between the dictation bar and full keyboard without changing your default. Requires Full Access." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在听写栏和完整键盘之间切换，不更改默认布局。需要完全访问权限。"
+          }
+        }
+      }
+    },
+    "Show full keyboard" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示完整键盘"
+          }
+        }
+      }
+    },
+    "Show dictation bar" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示听写栏"
+          }
+        }
+      }
+    },
     "Hold space to dictate" : {
       "localizations" : {
         "zh-Hans" : {

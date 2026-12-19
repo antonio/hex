@@ -121,6 +121,7 @@ struct FullKeyboardSettings {
         static let numberRow = "settings.keyboardNumberRow"
         static let keyFlicks = "settings.keyboardKeyFlicks"
         static let dictationBarAutoStart = "settings.dictationBarAutoStart"
+        static let switchLayouts = "experiments.switchKeyboardLayouts"
         static let joinKeyboardWhenUnfolded = "experiments.joinKeyboardWhenUnfolded"
         static let dvorakPunctuation = "experiments.dvorakPunctuation"
         static let commaPeriodKeys = "experiments.commaPeriodKeys"
@@ -525,6 +526,12 @@ struct FullKeyboardSettings {
     var smartContextAutocorrect: Bool {
         get { defaults?.object(forKey: Key.smartContextAutocorrect) as? Bool ?? true }
         nonmutating set { defaults?.set(newValue, forKey: Key.smartContextAutocorrect) }
+    }
+
+    /// Labs opt-in for changing the visible layout without changing the saved starting layout.
+    var switchLayouts: Bool {
+        get { defaults?.bool(forKey: Key.switchLayouts) ?? false }
+        nonmutating set { defaults?.set(newValue, forKey: Key.switchLayouts) }
     }
 
     /// Settings › Keyboard › Auto-start: when the dictation bar starts dictating by itself.

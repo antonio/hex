@@ -158,6 +158,7 @@ final class KeyboardViewController: UIInputViewController {
         lastSettingsSyncAt = 0
         // The keyboard may come back for another field: settle on where the dictation was last seen.
         dictationEdits.finish(nil)
+        viewModel.resetLayout()
         mountSurface()
         fullKeyboard?.prepareForField()
         isShown = true
@@ -319,10 +320,10 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    /// The dictation bar's own height, under `barTopInset`: 4 pt top padding, the 40 pt
-    /// top row (44 pt tap areas around 26 pt pills), a 2 pt gap, the 44 pt stage well, an
-    /// 8 pt gap, the 42 pt keys, and 6 pt bottom padding.
-    private static let barHeight: CGFloat = 146
+    /// Reserve exactly the rows drawn by the mounted bar, below any iPad shortcut strip.
+    private var barHeight: CGFloat {
+        KeyboardSurfaceView.height(switchable: viewModel.onSwitchLayout != nil)
+    }
 
     /// On an iPad, iPadOS adds its shortcut bar (undo, redo, paste, and the app's own buttons)
     /// to a custom keyboard. It sits above the keyboard, but on iPadOS 26 some apps drew it over
@@ -344,7 +345,7 @@ final class KeyboardViewController: UIInputViewController {
         guard fullKeyboard == nil, barEmojiPanel == nil, let barTopConstraint else { return }
         let inset = barTopInset
         if barTopConstraint.constant != inset { barTopConstraint.constant = inset }
-        applyHeight(Self.barHeight + inset)
+        applyHeight(barHeight + inset)
     }
 
     /// The keyboard's height. Set once before the first layout (the surface's own height), then
@@ -855,13 +856,34 @@ final class KeyboardViewController: UIInputViewController {
         mountSurface()
     }
 
+    /// Swap just the controls in this field. A manual switch cancels any delayed auto-start.
+    private func switchLayout() {
+        guard isShown, !localDictation.isActive,
+              viewModel.toggleLayout(settings: FullKeyboardSettings(), fullAccess: hasFullAccess) else { return }
+        autoStartPending = false
+        hexKeyPressedAt = nil
+        fullKeyboard?.engine.commitHangulComposition()
+        fullKeyboard?.tearDownKeyHaptics()
+        fullKeyboard?.keyboardDidDisappear()
+        viewModel.setActiveTray(.none, reduceMotion: true)
+        mountSurface()
+        fullKeyboard?.prepareForField()
+        fullKeyboard?.keyboardDidAppear()
+        warmFullKeyboardLexiconIfNeeded()
+        UIAccessibility.post(notification: .layoutChanged, argument: nil)
+    }
+
     /// The full keyboard, or the dictation bar once it was chosen, on an iPhone and an iPad alike.
     /// Without Full Access always the full keyboard: the bar types nothing but spaces and line
     /// breaks, and its Dictate needs Full Access. Only switches while idle.
     private func mountSurface() {
-        let wantsFull = FullKeyboardSettings().isEnabled || !hasFullAccess
-        guard surface == nil || wantsFull != (fullKeyboard != nil) else { return }
-        guard surface == nil || viewModel.stagePhase == .idle || viewModel.stagePhase == .failed else { return }
+        let settings = FullKeyboardSettings()
+        let wantsFull = viewModel.showsFullKeyboard(settings: settings, fullAccess: hasFullAccess)
+        let switchable = settings.switchLayouts && hasFullAccess
+        guard surface == nil || wantsFull != (fullKeyboard != nil)
+                || switchable != (viewModel.onSwitchLayout != nil) else { return }
+        guard surface == nil || viewModel.layoutIsIdle else { return }
+        viewModel.onSwitchLayout = switchable ? { [weak self] in self?.switchLayout() } : nil
         closeBarEmojiPanel()
 
         // Hex's own views only (UIKit may keep views of its own here): the surface, and any
@@ -909,7 +931,7 @@ final class KeyboardViewController: UIInputViewController {
             hosting.didMove(toParent: self)
             mounted = hosting.view
             topInset = barTopInset
-            applyHeight(Self.barHeight + topInset)
+            applyHeight(barHeight + topInset)
         }
         mounted.translatesAutoresizingMaskIntoConstraints = false
         (view as? KeyboardInputView)?.noteHexSubview(mounted)

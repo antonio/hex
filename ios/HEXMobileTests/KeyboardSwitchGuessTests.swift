@@ -5,6 +5,37 @@ import XCTest
 final class KeyboardSwitchGuessTests: XCTestCase {
     private let field = UUID()
 
+    /// Switching is temporary, never changes the saved starting layout and cannot interrupt capture.
+    func testSwitchLayoutsWithinOneAppearance() throws {
+        let suite = "KeyboardSwitchGuessTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = FullKeyboardSettings(defaults: defaults)
+        settings.isEnabled = false
+        let model = KeyboardViewModel()
+        XCTAssertFalse(settings.switchLayouts)
+        XCTAssertFalse(model.toggleLayout(settings: settings, fullAccess: true))
+        XCTAssertFalse(model.showsFullKeyboard(settings: settings, fullAccess: true))
+        settings.switchLayouts = true
+        XCTAssertTrue(model.toggleLayout(settings: settings, fullAccess: true))
+        XCTAssertTrue(model.showsFullKeyboard(settings: settings, fullAccess: true))
+        XCTAssertFalse(settings.isEnabled)
+        for phase in [KeyboardDictationState.starting, .recording, .transcribing] {
+            model.configureFixture(snapshot: KeyboardSnapshot(state: phase, heartbeat: 100, expiresAt: 200), now: 100)
+            XCTAssertFalse(model.toggleLayout(settings: settings, fullAccess: true))
+            XCTAssertTrue(model.showsFullKeyboard(settings: settings, fullAccess: true))
+        }
+        model.configureFixture(snapshot: .offline, now: 100)
+        model.resetLayout()
+        XCTAssertFalse(model.showsFullKeyboard(settings: settings, fullAccess: true))
+        XCTAssertTrue(model.showsFullKeyboard(settings: settings, fullAccess: false))
+        XCTAssertFalse(model.toggleLayout(settings: settings, fullAccess: false))
+        settings.isEnabled = true
+        XCTAssertTrue(model.toggleLayout(settings: settings, fullAccess: true))
+        XCTAssertFalse(model.showsFullKeyboard(settings: settings, fullAccess: true))
+        XCTAssertTrue(settings.isEnabled)
+    }
+
     func testSameFieldAfterHidingIsASwitchBack() {
         let guess = KeyboardSwitchGuess(hiddenDocument: field, hiddenAt: 100, hostLeftAt: nil)
         XCTAssertTrue(guess.isSwitchBack(to: field))

@@ -211,6 +211,12 @@ final class FullKeyboardView: UIView {
         addSubview(accentCallout)
         accentCallout.isHidden = true
 
+        stripView.collapseButton.addAction(UIAction { [weak self] _ in
+            guard let self, self.model.layoutIsIdle else { return }
+            self.keyFeedback()
+            self.model.onSwitchLayout?()
+        }, for: .touchUpInside)
+
         stripView.onSelectSuggestion = { [weak self] suggestion in
             guard let self else { return }
             self.keyFeedback()
@@ -744,17 +750,8 @@ final class FullKeyboardView: UIView {
         plane.frame = content
         callout.frame = content
         accentCallout.frame = content
-        stripView.frame = layout.stripFrame.offsetBy(dx: 0, dy: lift)
-        selectionStrip.frame = stripView.frame
-        stripView.slotFrames = layout.stripSlotFrames.map { $0.offsetBy(dx: -layout.stripFrame.minX, dy: -layout.stripFrame.minY) }
-        stripView.pillInset = layout.metrics.stripInset
-        stripView.textCenterY = layout.metrics.stripTextCenter
-        stripView.chipHeight = layout.metrics.stripChipHeight
-        stripView.appleBar = layout.metrics.appleBar
-        stripView.dividerBesideHex = layout.metrics.appleBar && layout.key(.hex).map { $0.row < 0 } == true
-        stripView.hexOnLeading = layout.hexOnLeading
-        stripView.hintBand = layout.stripHintBand.offsetBy(dx: -layout.stripFrame.minX, dy: -layout.stripFrame.minY)
-        stripView.barMidX = layout.stripBarFrame.midX - layout.stripFrame.minX
+        let strip = layout.stripFrame.offsetBy(dx: 0, dy: lift)
+        selectionStrip.frame = strip
         // The bar from the keyboard's top to the strip's bottom, stopping before the Hex cell's buffer.
         var bar = CGRect(x: layout.stripBarFrame.minX, y: 0, width: layout.stripBarFrame.width, height: layout.stripBarFrame.maxY)
         if let hex = layout.key(.hex), hex.row < 0 {
@@ -764,6 +761,30 @@ final class FullKeyboardView: UIView {
                 ? CGRect(x: leadingEnd, y: bar.minY, width: bar.maxX - leadingEnd, height: bar.height)
                 : CGRect(x: bar.minX, y: bar.minY, width: trailingEnd - bar.minX, height: bar.height)
         }
+        let collapse = stripView.collapseButton
+        collapse.isHidden = model.onSwitchLayout == nil
+        // Leave the Hex key and its hit target in place. The three suggestions share the rest.
+        var words = strip
+        if !collapse.isHidden {
+            let reserved: CGFloat = 44
+            words.size.width = max(0, min(bar.maxX, strip.maxX) - reserved - words.minX)
+            collapse.frame = CGRect(x: words.width, y: -layout.stripFrame.minY, width: reserved, height: bar.height)
+            bar.size.width = max(0, words.maxX - bar.minX)
+        }
+        stripView.frame = words
+        stripView.slotFrames = collapse.isHidden
+            ? layout.stripSlotFrames.map { $0.offsetBy(dx: -layout.stripFrame.minX, dy: -layout.stripFrame.minY) }
+            : nil
+        stripView.pillInset = layout.metrics.stripInset
+        stripView.textCenterY = layout.metrics.stripTextCenter
+        stripView.chipHeight = layout.metrics.stripChipHeight
+        stripView.appleBar = layout.metrics.appleBar
+        stripView.dividerBesideHex = layout.metrics.appleBar && layout.key(.hex).map { $0.row < 0 } == true
+        stripView.hexOnLeading = layout.hexOnLeading
+        stripView.hintBand = collapse.isHidden
+            ? layout.stripHintBand.offsetBy(dx: -layout.stripFrame.minX, dy: -layout.stripFrame.minY)
+            : stripView.bounds
+        stripView.barMidX = collapse.isHidden ? layout.stripBarFrame.midX - layout.stripFrame.minX : words.width / 2
         stripView.barTouchFrame = bar.offsetBy(dx: -layout.stripFrame.minX, dy: -layout.stripFrame.minY)
 
         hexKey.cornerRadius = layout.metrics.cornerRadius
