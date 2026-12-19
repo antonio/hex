@@ -1403,12 +1403,14 @@ struct KeyboardSurfaceView: View {
             utilityKeys(punctuation: 4)
             utilityKeys(punctuation: 3)
             utilityKeys(punctuation: 2)
+            // With both globe and emoji, tighten the six gaps to keep comma and period at 320 pt.
+            utilityKeys(punctuation: 2, spacing: 2)
         }
     }
 
-    private func utilityKeys(punctuation count: Int) -> some View {
+    private func utilityKeys(punctuation count: Int, spacing: CGFloat = 5) -> some View {
         let p = palette
-        return HStack(spacing: 5) {
+        return HStack(spacing: spacing) {
             if model.needsGlobeKey {
                 GlobeKeyRepresentable(controller: model.inputViewController, isDark: p.isDark)
                     .opacity(glyphOpacity)
