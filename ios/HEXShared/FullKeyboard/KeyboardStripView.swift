@@ -128,6 +128,7 @@ final class KeyboardStripView: UIView {
     }()
     private let clipboardHistoryButton = UIButton(type: .custom)
     private let nextKeyboardChip = UIButton(type: .custom)
+    let collapseButton = UIButton(type: .system)
     /// Between slots 0 and 1, slots 1 and 2, and beside the Hex key.
     private let dividers: [CALayer] = [CALayer(), CALayer(), CALayer()]
 
@@ -136,6 +137,10 @@ final class KeyboardStripView: UIView {
         isOpaque = false
         backgroundColor = .clear
         contentMode = .redraw
+        collapseButton.setImage(UIImage(systemName: "keyboard.chevron.compact.down"), for: .normal)
+        collapseButton.accessibilityLabel = String(localized: "Show dictation bar")
+        collapseButton.isHidden = true
+        addSubview(collapseButton)
 
         statusLabel.font = .systemFont(ofSize: 13.5)
         statusLabel.textAlignment = .center
@@ -439,6 +444,7 @@ final class KeyboardStripView: UIView {
     }
 
     private func applyPalette() {
+        collapseButton.tintColor = palette.stripText
         statusLabel.textColor = palette.textMuted
         var paste = pasteControl.configuration
         paste?.baseForegroundColor = palette.stripText
@@ -550,6 +556,8 @@ final class KeyboardStripView: UIView {
     }
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        // The layout key occupies the cell reserved just beyond the suggestions' right edge.
+        if !collapseButton.isHidden, collapseButton.frame.contains(point) { return true }
         if pasteControl.touchArea != nil, let barTouchFrame, barTouchFrame.contains(point) { return true }
         return super.point(inside: point, with: event)
     }

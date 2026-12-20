@@ -626,6 +626,41 @@ final class TranslationPasteSwitchTests: XCTestCase {
         XCTAssertEqual(dictates, 0, "mounting and layout never arm or start dictation")
     }
 
+    /// The two-row bar keeps the same height through capture, even at the narrowest phone width.
+    @MainActor
+    func testSwitchableBarKeepsTwoRows() {
+        let model = KeyboardViewModel()
+        model.onSwitchLayout = {}
+        let host = UIHostingController(rootView: KeyboardSurfaceView(model: model, defersDotScopeUntilActive: true))
+        for width: CGFloat in [320, 402] {
+            for state in [KeyboardDictationState.ready, .starting, .recording, .transcribing, .ready] {
+                model.configureFixture(snapshot: KeyboardSnapshot(state: state, heartbeat: 100, expiresAt: 200), now: 100)
+                let fit = host.sizeThatFits(in: CGSize(width: width, height: 0))
+                XCTAssertEqual(fit.height, 104, accuracy: 0.5)
+                XCTAssertLessThanOrEqual(fit.width, width)
+            }
+        }
+    }
+
+    /// The collapse button gets its own tap area without taking the Hex key's dictation action.
+    @MainActor
+    func testCollapseBesideHexKey() throws {
+        let model = KeyboardViewModel()
+        var switches = 0
+        model.onSwitchLayout = { switches += 1 }
+        let view = FullKeyboardView(model: model, target: FixtureTextTarget(text: ""))
+        view.frame = CGRect(x: 0, y: 0, width: 402, height: view.preferredHeight)
+        view.prepareForField()
+        view.layoutIfNeeded()
+        let button = view.stripView.collapseButton
+        let frame = button.convert(button.bounds, to: view)
+        XCTAssertLessThanOrEqual(frame.intersection(view.hexKey.frame).width, 0)
+        XCTAssertGreaterThanOrEqual(frame.minX, view.stripView.frame.maxX)
+        XCTAssertTrue(view.hitTest(CGPoint(x: frame.midX, y: frame.midY), with: nil) === button)
+        button.sendActions(for: .touchUpInside)
+        XCTAssertEqual(switches, 1)
+    }
+
     private func visibleControls(in view: UIView) -> [UIButton] {
         view.subviews.filter { !$0.isHidden && $0.alpha > 0 }.flatMap { ($0 as? UIButton).map { [$0] } ?? [] + visibleControls(in: $0) }
     }

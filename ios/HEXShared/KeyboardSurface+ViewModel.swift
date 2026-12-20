@@ -168,6 +168,25 @@ final class KeyboardViewModel: ObservableObject {
     @Published var isModelInstalled = false
     @Published private(set) var isWarmAvailable = false
     @Published private(set) var stagePhase: StagePhase = .idle
+    var onSwitchLayout: (() -> Void)?
+
+    /// A mounted recording keeps its controls until it finishes or fails.
+    var layoutIsIdle: Bool {
+        stagePhase == .idle || stagePhase == .failed
+    }
+
+    /// Full Access is required to dictate. Always offer typing when access is unavailable.
+    func showsFullKeyboard(settings: FullKeyboardSettings, fullAccess: Bool) -> Bool {
+        !fullAccess || settings.isEnabled
+    }
+
+    /// Save a manual switch in the same preference as Settings. Access fallbacks never overwrite it.
+    func toggleLayout(settings: FullKeyboardSettings, fullAccess: Bool) -> Bool {
+        guard settings.switchLayouts, fullAccess, layoutIsIdle, pendingCommand == nil else { return false }
+        settings.isEnabled = !settings.isEnabled
+        return true
+    }
+
     @Published private(set) var statusMessage: String?
     /// Why Dictate opens Hex when in-keyboard dictation can't take it, fed by `KeyboardViewController`.
     var opensHexReason: KeyboardSelfDictation.Reason?
@@ -191,7 +210,7 @@ final class KeyboardViewModel: ObservableObject {
 
     /// Push-to-talk is available when idle or after a failure and dictation stays in-place.
     var canPushToTalk: Bool {
-        route.dictatesInPlace && (stagePhase == .idle || stagePhase == .failed)
+        route.dictatesInPlace && layoutIsIdle
     }
 
     /// Single mutually exclusive status for the leading bar slot and full-keyboard failure strip.

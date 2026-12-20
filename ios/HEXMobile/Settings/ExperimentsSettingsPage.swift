@@ -343,6 +343,14 @@ struct ExperimentsSettingsPage: View {
 
         SettingsCard {
             SettingsToggleRow(
+                title: String(localized: "Switch keyboard layouts"),
+                detail: String(localized: "Switch between the dictation bar and full keyboard. Hex remembers your last choice. Requires Full Access."),
+                isOn: keyboardBinding(\.switchLayouts)
+            )
+
+            SettingsDivider()
+
+            SettingsToggleRow(
                 title: String(localized: "Comma and period keys"),
                 detail: String(localized: "Comma and period beside the space bar"),
                 isOn: keyboardBinding(\.commaPeriodKeys)

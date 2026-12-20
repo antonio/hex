@@ -425,77 +425,6 @@ enum KeyboardSetupCopy {
     static let fullAccessNeeded = String(localized: "Allow Full Access to dictate")
 }
 
-/// Metal-free stand-in for the resting Dot Scope bar. Mounting it instead of
-/// `DotScopeView` keeps the keyboard extension's launch path off the GPU: no
-/// device, command queue, render pipelines, `CAMetalLayer`, display link, or
-/// idle simulation steps before the first frame.
-private struct KeyboardRestingDotBar: View {
-    let isDark: Bool
-    let leadingInset: CGFloat
-    let trailingInset: CGFloat
-
-    private static let pitch: CGFloat = 3.5
-    private static let rows = 11
-    private static let fade: CGFloat = 26
-    private static let braidCycles: Double = 2.1
-    private static let restingAmplitude: Double = 0.9
-
-    var body: some View {
-        let lead = Double(max(0, leadingInset))
-        let trail = Double(max(0, trailingInset))
-        let tint: (red: Double, green: Double, blue: Double) = isDark
-            ? (red: 0.93, green: 0.91, blue: 0.86)
-            : (red: 0.55, green: 0.46, blue: 0.33)
-        return Canvas { context, size in
-            let pitch = Double(Self.pitch)
-            let firstX = lead + 3
-            let lastX = Double(size.width) - trail - 3
-            guard lastX - firstX > pitch * 2, size.height > 8 else { return }
-
-            let columns = max(3, Int(((lastX - firstX) / pitch).rounded(.down)) + 1)
-            let midY = Double(size.height) * 0.5
-            let halfRows = Double(Self.rows - 1) * 0.5
-
-            for column in 0..<columns {
-                let x = firstX + Double(column) * pitch
-                let xn = Double(column) / Double(max(1, columns - 1))
-                let fadeIn = min(1.0, max(0.0, (x - lead) / Double(Self.fade)))
-                let fadeOut = min(1.0, max(0.0, (Double(size.width) - trail - x) / Double(Self.fade)))
-                let edge = min(fadeIn, fadeOut)
-                guard edge > 0.004 else { continue }
-
-                // The live scope flattens to a faint mirrored braid at rest.
-                let wobble = sin(2.0 * .pi * Self.braidCycles * xn - 0.6) * Self.restingAmplitude
-                let upper = midY - wobble
-                let lower = midY + wobble
-
-                for row in 0..<Self.rows {
-                    let y = midY + (Double(row) - halfRows) * pitch
-                    let litUpper = exp(-pow(y - upper, 2) / 2.2)
-                    let litLower = exp(-pow(y - lower, 2) / 2.2)
-                    let power = min(1.0, 1.0 - (1.0 - litUpper) * (1.0 - litLower))
-                    let alpha = (0.05 + 0.40 * power) * edge
-                    guard alpha > 0.01 else { continue }
-                    let radius = (0.16 + 0.21 * power) * pitch
-                    context.fill(
-                        Path(
-                            ellipseIn: CGRect(
-                                x: x - radius,
-                                y: y - radius,
-                                width: radius * 2,
-                                height: radius * 2
-                            )
-                        ),
-                        with: .color(Color(red: tint.red, green: tint.green, blue: tint.blue, opacity: alpha))
-                    )
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .accessibilityHidden(true)
-    }
-}
-
 struct KeyboardSurfaceView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -518,6 +447,18 @@ struct KeyboardSurfaceView: View {
     @State private var isTrackpadActive = false
 
     private static let wellHeight: CGFloat = 44
+    private static let rowGap: CGFloat = 8
+    private static let stageGap: CGFloat = 2
+    private static let topPadding: CGFloat = 4
+    private static let bottomPadding: CGFloat = 6
+
+    /// The extension and preview reserve the same rows the bar draws, even during recording.
+    static func height(switchable: Bool) -> CGFloat {
+        let controls = switchable ? 0 : TopBarMetrics.height + stageGap
+        return topPadding + controls + wellHeight + rowGap + keyHeight + bottomPadding
+    }
+
+    private var switchable: Bool { model.onSwitchLayout != nil }
     private static let controlHeight: CGFloat = 34
     private static let dictateHeight: CGFloat = 36
     private static let wellInset: CGFloat = 5
@@ -535,19 +476,17 @@ struct KeyboardSurfaceView: View {
         )
     }
 
-    private var isStageActive: Bool {
-        model.stagePhase == .starting || model.stagePhase == .recording || model.stagePhase == .transcribing
-    }
+    private var isStageActive: Bool { !model.layoutIsIdle }
 
     var body: some View {
         let showsMore = model.activeTray == .moreLanguages
         // The top row spans the bar, its controls reaching the screen's edges;
         // everything under it keeps the surface's side inset.
-        VStack(spacing: 2) {
+        VStack(spacing: switchable ? Self.rowGap : Self.stageGap) {
             topBar
             ZStack {
-                VStack(spacing: 8) {
-                    primaryStage
+                VStack(spacing: Self.rowGap) {
+                    if !switchable { primaryStage }
                     utilityRow
                 }
                 .opacity(showsMore ? 0 : 1)
@@ -563,8 +502,11 @@ struct KeyboardSurfaceView: View {
         .onChange(of: model.activeTray) { _, _ in
             removeTookPress = false
         }
-        .padding(.top, 4)
-        .padding(.bottom, 6)
+        .onChange(of: isStageActive) { _, active in
+            if switchable && active { model.setActiveTray(.none, reduceMotion: true) }
+        }
+        .padding(.top, Self.topPadding)
+        .padding(.bottom, Self.bottomPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(isHostedExtension ? Color.clear : HexTheme.bgDeep)
         .preferredColorScheme(isHostedExtension ? nil : .dark)
@@ -575,8 +517,14 @@ struct KeyboardSurfaceView: View {
     private var topBar: some View {
         let p = palette
         return ZStack {
-            defaultTopBar(palette: p)
-                .hexTrayReveal(model.activeTray == .none, reduceMotion: reduceMotion, offsetY: -3)
+            Group {
+                if switchable {
+                    switchableRow(palette: p)
+                } else {
+                    defaultTopBar(palette: p)
+                }
+            }
+            .hexTrayReveal(model.activeTray == .none, reduceMotion: reduceMotion, offsetY: -3)
 
             styleTrayBar(palette: p)
                 .hexTrayReveal(model.activeTray == .style, reduceMotion: reduceMotion, offsetY: 3.5)
@@ -587,7 +535,52 @@ struct KeyboardSurfaceView: View {
             moreLanguagesBar(palette: p)
                 .hexTrayReveal(model.activeTray == .moreLanguages, reduceMotion: reduceMotion, offsetY: 3.5)
         }
-        .frame(height: TopBarMetrics.height)
+        .frame(height: switchable ? Self.wellHeight : TopBarMetrics.height)
+    }
+
+    /// Keep the stage mounted across touch-down and release so push-to-talk survives expansion.
+    /// Dictate stays at the right edge, with the layout switch immediately to its left.
+    private func switchableRow(palette p: KeyboardChromePalette) -> some View {
+        HStack(spacing: 0) {
+            if !isStageActive {
+                if let note = barNote {
+                    leadingAccessory(palette: p)
+                    noteActions(note, palette: p)
+                } else {
+                    if showsPasteDictation {
+                        pasteDictationChip(palette: p)
+                    } else if case .message = model.statusSlot {
+                        leadingAccessory(palette: p)
+                    } else {
+                        if let target = model.translatingTo {
+                            TranslationBadge(target: target, palette: p)
+                        }
+                        if model.showsLanguageSwitch || model.showsTranslationSwitch {
+                            languageTrigger(palette: p)
+                        }
+                        styleTrigger(palette: p)
+                    }
+                }
+                Spacer(minLength: 0)
+                Button {
+                    model.onKeyFeedback?()
+                    model.onSwitchLayout?()
+                } label: {
+                    Image(systemName: "keyboard")
+                        .font(.system(size: 17))
+                        .foregroundStyle(p.textBase)
+                        .frame(width: TopBarMetrics.hitWidth, height: Self.wellHeight)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Show full keyboard")
+                .layoutPriority(2)
+            }
+            primaryStage
+                .frame(width: isStageActive ? nil : idleTriggerSpec.width + 2 * Self.wellInset)
+                .layoutPriority(2)
+        }
+        .padding(.horizontal, TopBarMetrics.sideInset)
     }
 
     private func defaultTopBar(palette p: KeyboardChromePalette) -> some View {
@@ -883,6 +876,8 @@ struct KeyboardSurfaceView: View {
             HStack(spacing: 4) {
                 Text(model.style.label)
                     .font(.system(size: 13, weight: .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 Image(systemName: "chevron.down")
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(p.textMuted)
@@ -891,7 +886,7 @@ struct KeyboardSurfaceView: View {
             .padding(.horizontal, 8)
             .frame(height: 26)
         }
-        .buttonStyle(TopBarTriggerButtonStyle(palette: p, trailingHitInset: TopBarMetrics.sideInset))
+        .buttonStyle(TopBarTriggerButtonStyle(palette: p, trailingHitInset: switchable ? 0 : TopBarMetrics.sideInset))
         .accessibilityLabel("Style: \(model.style.label)")
     }
 
@@ -918,7 +913,7 @@ struct KeyboardSurfaceView: View {
         .buttonStyle(TopBarTriggerButtonStyle(palette: p))
         // "Español → English" before the status beside the Hex mark, which is short whenever
         // the switch shows (it needs Full Access).
-        .layoutPriority(1)
+        .layoutPriority(switchable ? 0 : 1)
         .accessibilityLabel("Dictation language: \(label)")
     }
 
@@ -1135,7 +1130,7 @@ struct KeyboardSurfaceView: View {
             }
         }
         .hexScrollEdgeEffectHidden()
-        .frame(height: Self.wellHeight + 8 + Self.keyHeight)
+        .frame(height: switchable ? Self.keyHeight : Self.wellHeight + Self.rowGap + Self.keyHeight)
     }
 
     private func closeTrayButton(palette p: KeyboardChromePalette) -> some View {
@@ -1170,7 +1165,7 @@ struct KeyboardSurfaceView: View {
         let showStarting = model.stagePhase == .starting
         let showRecordingControls = model.stagePhase == .recording
         let showCancelControl = showStarting || showRecordingControls
-        let showIdleTrigger = model.stagePhase == .idle || model.stagePhase == .failed
+        let showIdleTrigger = model.layoutIsIdle
         let spec = idleTriggerSpec
 
         let leadInset: Float = showCancelControl
@@ -1187,7 +1182,14 @@ struct KeyboardSurfaceView: View {
         return ZStack {
             HexRecessedWell(isDark: p.isDark)
 
-            if defersDotScopeUntilActive && !isStageActive {
+            if switchable && model.stagePhase == .transcribing {
+                Label("Transcribing", systemImage: "ellipsis")
+                    .font(.subheadline)
+                    .foregroundStyle(p.textMuted)
+            } else if switchable && !isStageActive {
+                // Idle space belongs to the language, style and layout controls.
+                EmptyView()
+            } else if defersDotScopeUntilActive && !isStageActive {
                 KeyboardRestingDotBar(
                     isDark: p.isDark,
                     leadingInset: CGFloat(leadInset),
@@ -1270,6 +1272,7 @@ struct KeyboardSurfaceView: View {
                 }
             }
             .padding(.horizontal, Self.wellInset)
+            .frame(width: switchable && showIdleTrigger ? 0 : nil)
 
             // Single permanently mounted idle trigger (never swapped across 3 Button branches).
             Button {
@@ -1398,12 +1401,14 @@ struct KeyboardSurfaceView: View {
             utilityKeys(punctuation: 4)
             utilityKeys(punctuation: 3)
             utilityKeys(punctuation: 2)
+            // With both globe and emoji, tighten the six gaps to keep comma and period at 320 pt.
+            utilityKeys(punctuation: 2, spacing: 2)
         }
     }
 
-    private func utilityKeys(punctuation count: Int) -> some View {
+    private func utilityKeys(punctuation count: Int, spacing: CGFloat = 5) -> some View {
         let p = palette
-        return HStack(spacing: 5) {
+        return HStack(spacing: spacing) {
             if model.needsGlobeKey {
                 GlobeKeyRepresentable(controller: model.inputViewController, isDark: p.isDark)
                     .opacity(glyphOpacity)

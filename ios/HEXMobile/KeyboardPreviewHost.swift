@@ -6,6 +6,7 @@ import SwiftUI
 struct KeyboardSnapshotStage: View {
     let scene: String
     @StateObject private var viewModel = KeyboardViewModel()
+    private var switchable: Bool { scene.hasPrefix("keyboard-switchable-") }
 
     static var requestedScene: String? {
         let args = ProcessInfo.processInfo.arguments
@@ -40,7 +41,7 @@ struct KeyboardSnapshotStage: View {
                 .overlay(HexTheme.borderWeak)
 
             KeyboardSurfaceView(model: viewModel)
-                .frame(height: 146)
+                .frame(height: KeyboardSurfaceView.height(switchable: switchable))
         }
         .background(Color(red: 0x07 / 255.0, green: 0x08 / 255.0, blue: 0x09 / 255.0).ignoresSafeArea())
         .preferredColorScheme(.dark)
@@ -67,6 +68,7 @@ struct KeyboardSnapshotStage: View {
     private func configureScene() {
         let now: TimeInterval = 10_000
         viewModel.needsGlobeKey = true
+        if switchable { viewModel.onSwitchLayout = {} }
         DictationLanguageFixture.apply(to: viewModel)
 
         switch scene {
@@ -84,7 +86,7 @@ struct KeyboardSnapshotStage: View {
                 hasFullAccess: false
             )
 
-        case "keyboard-warm":
+        case "keyboard-warm", "keyboard-switchable-idle":
             viewModel.configureFixture(
                 snapshot: KeyboardSnapshot(
                     state: .ready,
@@ -95,7 +97,7 @@ struct KeyboardSnapshotStage: View {
                 style: .casual
             )
 
-        case "keyboard-recording":
+        case "keyboard-recording", "keyboard-switchable-recording":
             viewModel.configureFixture(
                 snapshot: KeyboardSnapshot(
                     state: .recording,
@@ -110,7 +112,7 @@ struct KeyboardSnapshotStage: View {
                 style: .polished
             )
 
-        case "keyboard-transcribing":
+        case "keyboard-transcribing", "keyboard-switchable-transcribing":
             viewModel.configureFixture(
                 snapshot: KeyboardSnapshot(
                     state: .transcribing,

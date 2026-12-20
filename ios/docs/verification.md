@@ -4,6 +4,21 @@ Part of [Hex for iPhone](../README.md).
 
 What the simulator proves and what only a physical iPhone can.
 
+## Switching between the dictation bar and typing
+
+Compare the simulator scenes `--snap-state keyboard-switchable-idle`,
+`keyboard-switchable-recording` and `keyboard-switchable-transcribing`.
+Check that Dictate is rightmost with the keyboard button directly beside
+it on the left. Recording should replace that row without moving the keys.
+
+On iPhone, enable [layout switching](keyboard.md#switch-layouts-while-editing)
+and Learn how I type. Dictate in a field that allows autocorrect, tap Done,
+expand, correct a word, then collapse. Check that the edit is recorded as
+one corrected dictation. Verify hold-to-talk finishes on release, the Hex
+key still dictates, and the bar stays collapsed after reopening in another
+app. Expand it, dismiss it and confirm that it reopens in Full. Check that
+Settings › Keyboard reflects the last choice in each case.
+
 - **Verified in Simulator (`HEXMobileTests` + `--snap-state` scenes):** Compilation
   across `HEXMobile`, `HEXKeyboard`, and `HEXWidgets`; App Group command/snapshot
   framing; the `DictationController` generation/expiry race and 30s post-close
