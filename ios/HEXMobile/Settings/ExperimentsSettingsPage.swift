@@ -344,7 +344,7 @@ struct ExperimentsSettingsPage: View {
         SettingsCard {
             SettingsToggleRow(
                 title: String(localized: "Switch keyboard layouts"),
-                detail: String(localized: "Switch between the dictation bar and full keyboard without changing your default. Requires Full Access."),
+                detail: String(localized: "Switch between the dictation bar and full keyboard. Hex remembers your last choice. Requires Full Access."),
                 isOn: keyboardBinding(\.switchLayouts)
             )
 

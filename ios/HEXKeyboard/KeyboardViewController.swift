@@ -158,7 +158,6 @@ final class KeyboardViewController: UIInputViewController {
         lastSettingsSyncAt = 0
         // The keyboard may come back for another field: settle on where the dictation was last seen.
         dictationEdits.finish(nil)
-        viewModel.resetLayout()
         mountSurface()
         fullKeyboard?.prepareForField()
         isShown = true

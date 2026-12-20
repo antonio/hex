@@ -476,9 +476,7 @@ struct KeyboardSurfaceView: View {
         )
     }
 
-    private var isStageActive: Bool {
-        !model.layoutIsIdle
-    }
+    private var isStageActive: Bool { !model.layoutIsIdle }
 
     var body: some View {
         let showsMore = model.activeTray == .moreLanguages
@@ -1167,7 +1165,7 @@ struct KeyboardSurfaceView: View {
         let showStarting = model.stagePhase == .starting
         let showRecordingControls = model.stagePhase == .recording
         let showCancelControl = showStarting || showRecordingControls
-        let showIdleTrigger = model.stagePhase == .idle || model.stagePhase == .failed
+        let showIdleTrigger = model.layoutIsIdle
         let spec = idleTriggerSpec
 
         let leadInset: Float = showCancelControl

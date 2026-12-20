@@ -528,7 +528,7 @@ struct FullKeyboardSettings {
         nonmutating set { defaults?.set(newValue, forKey: Key.smartContextAutocorrect) }
     }
 
-    /// Labs opt-in for changing the visible layout without changing the saved starting layout.
+    /// Labs opt-in for choosing the saved layout directly from the keyboard.
     var switchLayouts: Bool {
         get { defaults?.bool(forKey: Key.switchLayouts) ?? false }
         nonmutating set { defaults?.set(newValue, forKey: Key.switchLayouts) }

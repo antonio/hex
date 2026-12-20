@@ -16,8 +16,9 @@ Keyboard for the layout to open with. The switch is off by default.
 The two-row bar puts language and style on the left, then a keyboard button
 immediately before **Dictate** at the right edge. Tap the keyboard button
 to type. Tap the collapse button at the right end of the suggestion strip to
-return to the bar. The Hex key still dictates. Neither switch changes your
-saved layout or starts recording.
+return to the bar. Hex remembers the last layout you chose across fields and
+apps. Both buttons update the same choice as Settings › Keyboard. Switching
+doesn't start recording. The Hex key still dictates.
 
 While recording, Cancel, the waveform and Done replace the top row. The
 punctuation and space row stays visible. Both rows together use 104 points

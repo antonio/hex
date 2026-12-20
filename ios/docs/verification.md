@@ -15,7 +15,9 @@ On iPhone, enable [layout switching](keyboard.md#switch-layouts-while-editing)
 and Learn how I type. Dictate in a field that allows autocorrect, tap Done,
 expand, correct a word, then collapse. Check that the edit is recorded as
 one corrected dictation. Verify hold-to-talk finishes on release, the Hex
-key still dictates, and a fresh appearance uses the saved layout.
+key still dictates, and the bar stays collapsed after reopening in another
+app. Expand it, dismiss it and confirm that it reopens in Full. Check that
+Settings › Keyboard reflects the last choice in each case.
 
 - **Verified in Simulator (`HEXMobileTests` + `--snap-state` scenes):** Compilation
   across `HEXMobile`, `HEXKeyboard`, and `HEXWidgets`; App Group command/snapshot

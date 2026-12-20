@@ -385,5 +385,9 @@ struct KeyboardSettingsPage: View {
             emojiHistoryEmpty = EmojiUsageStore().isEmpty
             revision += 1
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            // The extension can change the selected layout while Settings is in the background.
+            revision += 1
+        }
     }
 }

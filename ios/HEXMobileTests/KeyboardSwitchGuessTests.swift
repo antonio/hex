@@ -5,8 +5,8 @@ import XCTest
 final class KeyboardSwitchGuessTests: XCTestCase {
     private let field = UUID()
 
-    /// Switching is temporary, never changes the saved starting layout and cannot interrupt capture.
-    func testSwitchLayoutsWithinOneAppearance() throws {
+    /// Each successful switch survives a new keyboard instance. Rejected switches leave the saved layout alone.
+    func testLastLayoutSurvivesReopening() throws {
         let suite = "KeyboardSwitchGuessTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -19,21 +19,23 @@ final class KeyboardSwitchGuessTests: XCTestCase {
         settings.switchLayouts = true
         XCTAssertTrue(model.toggleLayout(settings: settings, fullAccess: true))
         XCTAssertTrue(model.showsFullKeyboard(settings: settings, fullAccess: true))
-        XCTAssertFalse(settings.isEnabled)
+        let reopened = KeyboardViewModel()
+        let saved = FullKeyboardSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
+        XCTAssertTrue(saved.isEnabled)
+        XCTAssertTrue(reopened.showsFullKeyboard(settings: saved, fullAccess: true))
         for phase in [KeyboardDictationState.starting, .recording, .transcribing] {
             model.configureFixture(snapshot: KeyboardSnapshot(state: phase, heartbeat: 100, expiresAt: 200), now: 100)
             XCTAssertFalse(model.toggleLayout(settings: settings, fullAccess: true))
             XCTAssertTrue(model.showsFullKeyboard(settings: settings, fullAccess: true))
         }
+        XCTAssertTrue(reopened.toggleLayout(settings: saved, fullAccess: true))
+        XCTAssertFalse(settings.isEnabled)
+        XCTAssertFalse(KeyboardViewModel().showsFullKeyboard(settings: settings, fullAccess: true))
         model.configureFixture(snapshot: .offline, now: 100)
-        model.resetLayout()
         XCTAssertFalse(model.showsFullKeyboard(settings: settings, fullAccess: true))
         XCTAssertTrue(model.showsFullKeyboard(settings: settings, fullAccess: false))
         XCTAssertFalse(model.toggleLayout(settings: settings, fullAccess: false))
-        settings.isEnabled = true
-        XCTAssertTrue(model.toggleLayout(settings: settings, fullAccess: true))
-        XCTAssertFalse(model.showsFullKeyboard(settings: settings, fullAccess: true))
-        XCTAssertTrue(settings.isEnabled)
+        XCTAssertFalse(settings.isEnabled)
     }
 
     func testSameFieldAfterHidingIsASwitchBack() {
